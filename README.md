@@ -88,7 +88,10 @@ the module under an alias and include that definition in both the editor's
 selector and the registry used when loading files:
 
 ```tsx
-import { createUrlComponent } from 'react-layout-templater';
+import {
+  createUrlComponent,
+  defaultComponentRegistry,
+} from 'react-layout-templater';
 
 const remoteCard = createUrlComponent(
   'RemoteCard',
@@ -107,20 +110,46 @@ A book is a named collection of pages, each containing a template document.
 Create and persist one with `createBookFile` and `BookSaver`:
 
 ```tsx
+import { useState } from 'react';
 import {
   BookSaver,
   createBookFile,
   serializeTemplate,
+  type BoardItem,
   type BookFile,
 } from 'react-layout-templater';
 
-const page = serializeTemplate('Home', currentItems);
-const initialBook: BookFile = createBookFile('Website', [
-  { id: 'home', name: 'Home', template: page },
-]);
+function BookWorkspace({ currentItems }: { currentItems: BoardItem[] }) {
+  const [book, setBook] = useState<BookFile>(() =>
+    createBookFile('Website', [])
+  );
+  const addCurrentPage = () => {
+    const template = serializeTemplate(
+      `Page ${book.pages.length + 1}`,
+      currentItems
+    );
+    setBook(current => ({
+      ...current,
+      pages: [
+        ...current.pages,
+        {
+          id: globalThis.crypto.randomUUID(),
+          name: template.name,
+          template,
+        },
+      ],
+    }));
+  };
 
-// Render with a book state value and its setter:
-<BookSaver book={book} onLoad={setBook} />;
+  return (
+    <>
+      <button type="button" onClick={addCurrentPage}>
+        Add current page
+      </button>
+      <BookSaver book={book} onLoad={setBook} />
+    </>
+  );
+}
 ```
 
 Use `hydrateTemplate(page.template, components)` to turn a book page's saved

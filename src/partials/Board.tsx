@@ -62,6 +62,7 @@ const Board = ({
       {mounted && (
         <Grid
           {...gridProps}
+          className="min-h-80"
           width={width}
           layout={items}
           gridConfig={{

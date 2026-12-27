@@ -8,6 +8,8 @@ const {
   parseTemplateFile,
   serializeTemplate,
 } = require('../dist/functions/templates.js');
+const { createUrlComponent } = require('../dist/functions/urlComponents.js');
+const { processDrop } = require('../dist/main/TemplateEdit.js');
 
 const component = () => null;
 
@@ -102,4 +104,45 @@ test('saving rejects non-JSON component props instead of silently dropping them'
       ]),
     /cannot be saved as JSON/
   );
+});
+
+test('URL component registration preserves its alias and rejects unsafe schemes', () => {
+  const component = createUrlComponent(
+    'RemoteCard',
+    'https://example.com/components/card.js'
+  );
+
+  assert.equal(component.id, 'RemoteCard');
+  assert.equal(component.alias, 'RemoteCard');
+  assert.throws(
+    () => createUrlComponent('Unsafe', 'javascript:alert(1)'),
+    /must use HTTP or HTTPS/
+  );
+});
+
+test('dropped components keep drop coordinates and their configured size', () => {
+  let boardItems;
+  processDrop(
+    new Event('drop'),
+    'WideCard',
+    [
+      {
+        id: 'WideCard',
+        Component: component,
+        layoutDefaults: { w: 10, h: 5 },
+      },
+    ],
+    update => {
+      boardItems = update([]);
+    },
+    () => 'new-card',
+    { i: '__dropping-elem__', x: 3, y: 4, w: 4, h: 2 }
+  );
+
+  assert.equal(boardItems[0].i, 'new-card');
+  assert.equal(boardItems[0].x, 3);
+  assert.equal(boardItems[0].y, 4);
+  assert.equal(boardItems[0].w, 10);
+  assert.equal(boardItems[0].h, 5);
+  assert.equal(boardItems[0].componentAlias, 'WideCard');
 });

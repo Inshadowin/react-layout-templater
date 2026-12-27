@@ -70,9 +70,11 @@ export const processDrop = (
   setBoardItems(oldItems => [
     ...oldItems,
     {
-      ...definition.layoutDefaults,
       ...droppedItem,
+      ...definition.layoutDefaults,
       i: getNewItemId(oldItems),
+      x: droppedItem.x,
+      y: droppedItem.y,
       Component: definition.Component,
       componentAlias,
     },

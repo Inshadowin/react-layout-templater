@@ -34,11 +34,11 @@ export const defaultLayoutItemRender = (
 
   return (
     <div
-      className="flex h-full flex-col items-center rounded-lg bg-transparent transition-colors hover:bg-white/85"
+      className="group flex h-full flex-col items-center rounded-lg bg-transparent transition-colors hover:bg-white/85"
       key={index}
       data-component-alias={componentAlias}
     >
-      <div className="relative h-6 w-full shrink-0 opacity-0 transition-opacity hover:opacity-100">
+      <div className="relative h-6 w-full shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
         <button
           type="button"
           aria-label="Remove component"
