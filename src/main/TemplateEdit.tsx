@@ -6,7 +6,7 @@ import Board from '../partials/Board';
 import Selector from '../partials/Selector';
 import { defaultGetLayout } from '../partials/boardFunctions';
 import { defaultComponentRegistry } from '../staticComponents';
-import type { BoardItem, ComponentDefinition } from '../types';
+import type { BoardItem, ComponentDefinition, JsonValue } from '../types';
 
 export type TemplateEditProps = {
   defaultClassName?: string;
@@ -50,6 +50,26 @@ export const processLayoutChange = (
   return updatedItems;
 };
 
+const getTransferredItemId = (event: Event): string | null => {
+  if (!('dataTransfer' in event)) return null;
+
+  const transfer = event.dataTransfer;
+  if (
+    typeof transfer !== 'object' ||
+    transfer === null ||
+    !('getData' in transfer) ||
+    typeof transfer.getData !== 'function'
+  ) {
+    return null;
+  }
+
+  return (
+    transfer.getData('application/x-react-layout-templater-component') ||
+    transfer.getData('text/plain') ||
+    null
+  );
+};
+
 export const processDrop = (
   _event: Event,
   draggingItemId: string | null,
@@ -58,11 +78,12 @@ export const processDrop = (
   getNewItemId: (items: BoardItem[]) => string,
   droppedItem?: BoardItem
 ): void => {
-  if (!draggingItemId || !droppedItem) return;
+  const itemId = getTransferredItemId(_event) ?? draggingItemId;
+  if (!itemId || !droppedItem) return;
 
-  const definition = selectorItems.find(item => item.id === draggingItemId);
+  const definition = selectorItems.find(item => item.id === itemId);
   if (!definition) {
-    console.error(`No component found for selector item "${draggingItemId}".`);
+    console.error(`No component found for selector item "${itemId}".`);
     return;
   }
 
@@ -130,6 +151,17 @@ const TemplateEdit = ({
       setBoardItems(oldItems => oldItems.filter(item => item.i !== id)),
     [setBoardItems]
   );
+  const handleComponentPropChange = useCallback(
+    (itemId: string, value: JsonValue) =>
+      setBoardItems(oldItems =>
+        oldItems.map(item =>
+          item.i === itemId
+            ? { ...item, props: { ...item.props, value } }
+            : item
+        )
+      ),
+    [setBoardItems]
+  );
   const handleDrop = useCallback(
     (_layout: Layout, item: BoardItem | undefined, event: Event) => {
       if (!item) return;
@@ -165,7 +197,9 @@ const TemplateEdit = ({
         className={boardClassName}
         onDrop={handleDrop}
         onItemDelete={handleDelete}
+        onComponentPropChange={handleComponentPropChange}
         onLayoutChange={handleLayoutChange}
+        isDragging={draggingItem !== null}
         {...rest}
       />
       <SelectorComponent

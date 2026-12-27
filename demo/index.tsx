@@ -3,34 +3,87 @@ import { createRoot } from 'react-dom/client';
 
 import {
   BookSaver,
+  BookPages,
   TemplateEdit,
   TemplateSaver,
   TemplatesLoader,
+  TemplatesViewList,
   UrlComponentLoader,
 } from '../src';
-import { createBookFile, serializeTemplate } from '../src/functions/templates';
+import {
+  createBookFile,
+  createPageValues,
+  serializeTemplate,
+  hydrateTemplate,
+} from '../src/functions/templates';
 import { defaultComponentRegistry } from '../src/staticComponents';
-import type { BoardItem, BookFile, ComponentDefinition } from '../src/types';
+import type {
+  BoardItem,
+  BookFile,
+  ComponentDefinition,
+  TemplateFile,
+} from '../src/types';
 import '../src/styles/index.css';
 
 const Demo = () => {
   const [components, setComponents] = useState(defaultComponentRegistry);
   const [items, setItems] = useState<BoardItem[]>([]);
   const [templateName, setTemplateName] = useState('My page');
+  const [templates, setTemplates] = useState<TemplateFile[]>([]);
   const [book, setBook] = useState<BookFile>(() => createBookFile('My book', []));
   const [error, setError] = useState<string | null>(null);
 
-  const addCurrentPage = () => {
+  const rememberTemplate = (template: TemplateFile) => {
+    setTemplates(current => [
+      ...current.filter(existing => existing.name !== template.name),
+      template,
+    ]);
+  };
+
+  const addPageFromTemplate = (template: TemplateFile) => {
     try {
-      const template = serializeTemplate(templateName, items);
-      const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}`;
+      const values = createPageValues(template.items);
+      const id =
+        globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
       setBook(current => ({
         ...current,
         pages: [
           ...current.pages,
-          { id, name: template.name, template },
+          {
+            id,
+            name: template.name,
+            template,
+            values,
+          },
         ],
       }));
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const addCurrentPage = () => {
+    try {
+      addPageFromTemplate(serializeTemplate(templateName, items));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const saveTemplateToList = () => {
+    try {
+      rememberTemplate(serializeTemplate(templateName, items));
+      setError(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const loadTemplateIntoEditor = (template: TemplateFile) => {
+    try {
+      setItems(hydrateTemplate(template, components));
+      setTemplateName(template.name);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -68,11 +121,20 @@ const Demo = () => {
 
       <section className="flex flex-wrap items-start gap-2">
         <TemplateSaver name={templateName} items={items} />
+        <button
+          type="button"
+          onClick={saveTemplateToList}
+          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Save to template list
+        </button>
         <TemplatesLoader
           components={components}
           onLoad={(loadedItems, template) => {
             setItems(loadedItems);
             setTemplateName(template.name);
+            rememberTemplate(template);
+            setError(null);
           }}
         />
         <button
@@ -91,11 +153,29 @@ const Demo = () => {
       </section>
 
       <UrlComponentLoader onRegister={registerComponent} />
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="templates-title"
+      >
+        <h2 id="templates-title" className="text-xl font-semibold text-slate-900">
+          Templates ({templates.length})
+        </h2>
+        <TemplatesViewList
+          dataSource={templates}
+          onEditTemplate={loadTemplateIntoEditor}
+          onAddPage={addPageFromTemplate}
+        />
+      </section>
       <TemplateEdit
         boardItems={items}
         onBoardItemsChange={setItems}
         selectorItems={components}
         className="min-h-[70vh]"
+      />
+      <BookPages
+        book={book}
+        components={components}
+        onBookChange={setBook}
       />
     </main>
   );

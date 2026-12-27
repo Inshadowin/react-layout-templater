@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react';
 import type { ReactNode } from 'react';
-import type { BoardItem } from '../types';
+import type { BoardItem, ComponentProps } from '../types';
 
 export const defaultLayoutItemRender = (
   index: string,
@@ -9,6 +9,7 @@ export const defaultLayoutItemRender = (
     componentAlias,
     deletable = true,
     onDelete,
+    onValueChange,
     props,
     i,
     x,
@@ -16,7 +17,10 @@ export const defaultLayoutItemRender = (
     w,
     h,
     ...componentProps
-  }: BoardItem & { onDelete?: () => void }
+  }: BoardItem & {
+    onDelete?: () => void;
+    onValueChange?: ComponentProps['onValueChange'];
+  }
 ): ReactNode => {
   const children = Component ? (
     <Suspense
@@ -26,7 +30,11 @@ export const defaultLayoutItemRender = (
         </div>
       }
     >
-      <Component {...componentProps} {...props} />
+      <Component
+        {...componentProps}
+        {...props}
+        onValueChange={onValueChange}
+      />
     </Suspense>
   ) : (
     `Component ${index}`
@@ -34,7 +42,7 @@ export const defaultLayoutItemRender = (
 
   return (
     <div
-      className="group flex h-full flex-col items-center rounded-lg bg-transparent transition-colors hover:bg-white/85"
+      className="group flex h-full flex-col items-center rounded-lg border border-slate-200 bg-white/70 transition-colors hover:border-slate-300 hover:bg-white"
       key={index}
       data-component-alias={componentAlias}
     >

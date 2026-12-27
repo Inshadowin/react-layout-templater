@@ -3,12 +3,39 @@ import type {
   BoardItem,
   BookFile,
   BookPage,
+  JsonValue,
+  PageValues,
   SavedBoardItem,
   TemplateFile,
 } from "../types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+
+const omitUndefined = <T extends object>(value: T): T =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== undefined),
+  ) as T;
+
+const isJsonValue = (value: unknown): value is JsonValue => {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value))
+  ) {
+    return true;
+  }
+  if (Array.isArray(value)) return value.every(isJsonValue);
+  return isRecord(value) && Object.values(value).every(isJsonValue);
+};
+
+const isPageValues = (value: unknown): value is PageValues =>
+  isRecord(value) &&
+  Object.values(value).every(
+    pageValues =>
+      isRecord(pageValues) && Object.values(pageValues).every(isJsonValue),
+  );
 
 const assertJsonValue = (
   value: unknown,
@@ -82,11 +109,38 @@ export const serializeTemplate = (
       throw new Error(`Layout item "${item.i}" has no component alias.`);
     }
 
-    const savedItem = { ...item, componentAlias };
+    const savedItem = omitUndefined({ ...item, componentAlias });
+    for (const key of ["minW", "maxW", "minH", "maxH"] as const) {
+      if (
+        typeof savedItem[key] === "number" &&
+        !Number.isFinite(savedItem[key])
+      ) {
+        delete savedItem[key];
+      }
+    }
     assertJsonValue(savedItem, `item "${item.i}"`);
     return savedItem;
   }),
 });
+
+export const createPageValues = (items: readonly BoardItem[]): PageValues => {
+  const pageValues: PageValues = {};
+
+  items.forEach(item => {
+    const values: Record<string, JsonValue> = {};
+    Object.entries(item.props ?? {}).forEach(([key, value]) => {
+      const valuePath = `item "${item.i}".props.${key}`;
+      assertJsonValue(value, valuePath);
+      if (!isJsonValue(value)) {
+        throw new Error(`${valuePath} is not valid page data.`);
+      }
+      values[key] = value;
+    });
+    pageValues[item.i] = values;
+  });
+
+  return pageValues;
+};
 
 export const isTemplateFile = (value: unknown): value is TemplateFile =>
   isRecord(value) &&
@@ -138,7 +192,8 @@ export const isBookFile = (value: unknown): value is BookFile =>
       isRecord(page) &&
       typeof page.id === "string" &&
       typeof page.name === "string" &&
-      isTemplateFile(page.template),
+      isTemplateFile(page.template) &&
+      (page.values === undefined || isPageValues(page.values)),
   );
 
 export const parseBookFile = (content: string): BookFile => {

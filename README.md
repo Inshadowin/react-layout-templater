@@ -81,6 +81,13 @@ function TemplateWorkspace() {
 Template files are JSON documents containing grid positions, props, and
 component aliases; they do not embed executable component code.
 
+The demo keeps an in-memory template list. Save the current layout with
+**Save to template list**, or load a template file to add it to the list.
+**Edit template** loads a listed layout into the editor; **Add page** adds it
+to the book directly without replacing the current layout. Applications can
+use `TemplatesViewList` with `onEditTemplate` and `onAddPage` for the same
+actions.
+
 ### Add a URL module
 
 URL modules must be ES modules with a default React component export. Register
@@ -112,9 +119,11 @@ Create and persist one with `createBookFile` and `BookSaver`:
 ```tsx
 import { useState } from 'react';
 import {
+  BookPages,
   BookSaver,
   createBookFile,
   serializeTemplate,
+  defaultComponentRegistry,
   type BoardItem,
   type BookFile,
 } from 'react-layout-templater';
@@ -147,13 +156,22 @@ function BookWorkspace({ currentItems }: { currentItems: BoardItem[] }) {
         Add current page
       </button>
       <BookSaver book={book} onLoad={setBook} />
+      <BookPages
+        book={book}
+        components={defaultComponentRegistry}
+        onBookChange={setBook}
+      />
     </>
   );
 }
 ```
 
 Use `hydrateTemplate(page.template, components)` to turn a book page's saved
-component aliases back into renderable board items.
+component aliases back into renderable board items. Each page stores its
+template plus a `values` map keyed by layout-item ID. `BookPages` displays the
+book's pages and lets users preview and fill their input components; those
+changes are included when the book is saved. Input values edited on the canvas
+are also retained as component props when a page is added to the book.
 
 ## Developer guide
 

@@ -30,6 +30,10 @@ const Selector = ({
           aria-label={`Drag ${id} onto the page`}
           className="cursor-grab rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700 shadow-sm transition hover:border-brand-500 hover:bg-brand-50 active:cursor-grabbing"
           onDragStart={event => {
+            event.dataTransfer.setData(
+              'application/x-react-layout-templater-component',
+              id
+            );
             event.dataTransfer.setData('text/plain', id);
             onDragStart?.(event, id);
           }}

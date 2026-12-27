@@ -9,7 +9,7 @@ import {
 
 import { defaultLayoutItemRender } from './boardFunctions';
 import { getBoardItemId } from '../functions/accesors';
-import type { BoardItem } from '../types';
+import type { BoardItem, JsonValue } from '../types';
 
 export type BoardProps = {
   empty?: React.ReactNode;
@@ -19,7 +19,9 @@ export type BoardProps = {
   layoutItemRender?: typeof defaultLayoutItemRender;
   onDrop?: (layout: Layout, item: BoardItem | undefined, event: Event) => void;
   onItemDelete?: (id: string) => void;
+  onComponentPropChange?: (itemId: string, value: JsonValue) => void;
   onLayoutChange?: (layout: Layout) => void;
+  isDragging?: boolean;
   GridComponent?: React.ComponentType<GridLayoutProps>;
   [key: string]: unknown;
 };
@@ -31,12 +33,14 @@ const Board = ({
     </p>
   ),
   className,
-  defaultClassName = 'relative min-h-96 flex-1 rounded-panel border border-slate-200 bg-white p-4 shadow-sm',
+  defaultClassName = 'relative flex min-h-96 flex-1 flex-col rounded-panel border border-slate-200 bg-white p-4 shadow-sm',
   items,
   layoutItemRender = defaultLayoutItemRender,
   onDrop,
   onItemDelete,
+  onComponentPropChange,
   onLayoutChange,
+  isDragging = false,
   GridComponent: Grid = GridLayout,
   ...gridProps
 }: BoardProps) => {
@@ -49,9 +53,13 @@ const Board = ({
         const onDelete = onItemDelete
           ? () => onItemDelete(getBoardItemId(item))
           : undefined;
-        return layoutItemRender(item.i, { ...item, onDelete });
+        return layoutItemRender(item.i, {
+          ...item,
+          onDelete,
+          onValueChange: value => onComponentPropChange?.(item.i, value),
+        });
       }),
-    [items, layoutItemRender, onItemDelete]
+    [items, layoutItemRender, onComponentPropChange, onItemDelete]
   );
 
   return (
@@ -62,9 +70,15 @@ const Board = ({
       {mounted && (
         <Grid
           {...gridProps}
-          className="min-h-80"
+          className={[
+            'min-h-80 flex-1 transition-colors',
+            isDragging ? 'bg-slate-50' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           width={width}
           layout={items}
+          autoSize={false}
           gridConfig={{
             cols: 30,
             rowHeight: 50,

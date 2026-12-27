@@ -1,7 +1,20 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { LayoutItem } from 'react-grid-layout';
 
-export type ComponentProps = Record<string, unknown>;
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
+
+export type PageValues = Record<string, Record<string, JsonValue>>;
+
+export type ComponentProps = Record<string, unknown> & {
+  value?: JsonValue;
+  onValueChange?: (value: JsonValue) => void;
+};
 
 export type BoardItem = LayoutItem & {
   Component?: ComponentType<ComponentProps>;
@@ -33,6 +46,7 @@ export type BookPage = {
   id: string;
   name: string;
   template: TemplateFile;
+  values?: PageValues;
 };
 
 export type BookFile = {
